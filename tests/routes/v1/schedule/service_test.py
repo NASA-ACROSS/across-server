@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
+import fastapi
 import pytest
 
 from across_server.db.models import Instrument as InstrumentModel
@@ -261,3 +262,19 @@ class TestScheduleService:
                 call_args[1].object_name
                 == schedule_create_many_example.schedules[1].observations[0].object_name
             )
+
+    class TestRetrievalEnabled:
+        @pytest.mark.asyncio
+        async def test_should_raise_forbidden_when_one_or_more_telescopes_are_disabled(
+            self,
+            mock_result: AsyncMock,
+            mock_db: AsyncMock,
+        ) -> None:
+            mock_result.scalars.return_value.all.return_value = ["disabled_telescope"]
+            service = ScheduleService(mock_db)
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.is_retrieval_enabled(
+                    ScheduleRead(observatory_names=["Mock Observatory"])
+                )
+
+            assert exc_info.value.status_code == 403
