@@ -38,6 +38,7 @@ async def get_many(
     service: Annotated[ScheduleService, Depends(ScheduleService)],
     data: Annotated[schemas.ScheduleRead, Query()],
 ) -> Page[schemas.Schedule]:
+    await service.is_retrieval_enabled(data)
     schedule_tuples = await service.get_many(data=data)
 
     total_number = schedule_tuples[0][1] if schedule_tuples else 0
@@ -77,6 +78,7 @@ async def get_history(
     service: Annotated[ScheduleService, Depends(ScheduleService)],
     data: Annotated[schemas.ScheduleRead, Query()],
 ) -> Page[schemas.Schedule]:
+    await service.is_retrieval_enabled(data)
     schedule_tuples = await service.get_history(data=data)
 
     total_number = schedule_tuples[0][1] if schedule_tuples else 0

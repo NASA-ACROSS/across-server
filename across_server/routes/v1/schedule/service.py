@@ -1,8 +1,8 @@
 from typing import Annotated, Sequence, Tuple
 from uuid import UUID, uuid4
 
-from fastapi import Depends
-from sqlalchemy import func, or_, select
+from fastapi import Depends, HTTPException
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import noload, selectinload
 
@@ -468,6 +468,22 @@ class ScheduleService:
         if data.fidelity:
             data_filter.append(models.Schedule.fidelity == data.fidelity.value)
 
+        # Add filter for telescopes not supporting schedule retrieval
+        data_filter.append(
+            ~(
+                models.Schedule.telescope.has(
+                    models.Telescope.settings.any(
+                        and_(
+                            models.TelescopeSetting.setting.has(
+                                models.Setting.name == "is_schedule_retrieval_enabled",
+                            ),
+                            models.TelescopeSetting.value == "false",
+                        )
+                    )
+                )
+            )
+        )
+
         return data_filter
 
     def _get_schedule_query_options(
@@ -483,3 +499,82 @@ class ScheduleService:
             return selectinload(models.Schedule.observations)  # type: ignore
 
         return noload(models.Schedule.observations)  # type: ignore
+
+    async def is_retrieval_enabled(self, data: schemas.ScheduleRead) -> None:
+        resolved_telescope_ids: list[UUID] | None = None
+
+        # Get the list of telescope ids based on the read params
+        conditions = []
+        if data.observatory_ids:
+            conditions.append(models.Telescope.observatory_id.in_(data.observatory_ids))
+
+        if data.observatory_names and len(data.observatory_names):
+            observatory_name_or_filter = []
+
+            for observatory_name in data.observatory_names:
+                observatory_name_or_filter.append(
+                    models.Telescope.observatory.has(
+                        func.lower(models.Observatory.name).contains(
+                            str.lower(observatory_name)
+                        )
+                    )
+                )
+
+                observatory_name_or_filter.append(
+                    models.Telescope.observatory.has(
+                        func.lower(models.Observatory.short_name).contains(
+                            str.lower(observatory_name)
+                        )
+                    )
+                )
+
+            conditions.append(or_(*observatory_name_or_filter))  # type: ignore[arg-type]
+
+        if data.telescope_ids:
+            conditions.append(models.Telescope.id.in_(data.telescope_ids))
+
+        if data.telescope_names and len(data.telescope_names):
+            telescope_name_or_filter = []
+
+            for telescope_name in data.telescope_names:
+                telescope_name_or_filter.append(
+                    func.lower(models.Telescope.name).contains(
+                        str.lower(telescope_name)
+                    )
+                )
+
+                telescope_name_or_filter.append(
+                    func.lower(models.Telescope.short_name).contains(
+                        str.lower(telescope_name)
+                    )
+                )
+            conditions.append(or_(*telescope_name_or_filter))  # type: ignore[arg-type]
+
+        if conditions:
+            result = await self.db.execute(
+                select(models.Telescope.id).where(or_(*conditions))
+            )
+            resolved_telescope_ids = list(set(result.scalars().all()))
+
+        if resolved_telescope_ids is None:
+            return
+
+        q = (
+            select(models.TelescopeSetting)
+            .join(models.Setting)
+            .where(
+                models.TelescopeSetting.telescope_id.in_(resolved_telescope_ids),
+                models.Setting.name == "is_schedule_retrieval_enabled",
+                models.TelescopeSetting.value == "false",
+            )
+        )
+
+        res = await self.db.execute(q)
+        disabled_telescopes = res.scalars().all()
+
+        # All ids should be enabled otherwise forbidden
+        if len(disabled_telescopes) > 0:
+            raise HTTPException(
+                status_code=403,
+                detail="Schedule retrieval is disabled for one or more telescopes in the request.",
+            )
