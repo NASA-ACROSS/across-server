@@ -128,6 +128,7 @@ def mock_observation_service(
     mock.get_contains_point = AsyncMock(
         return_value=fake_observation_contains_point_many
     )
+    mock.is_retrieval_enabled = AsyncMock(return_value=None)
 
     yield mock
 

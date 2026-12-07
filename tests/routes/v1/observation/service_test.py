@@ -2,6 +2,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import fastapi
 import pytest
 
 from across_server.routes.v1.observation.exceptions import (
@@ -276,3 +277,19 @@ class TestObservationService:
             observations, total_count = await service.get_contains_point(params)
 
             assert total_count == 1
+
+    class TestRetrievalEnabled:
+        @pytest.mark.asyncio
+        async def test_should_raise_forbidden_when_one_or_more_telescopes_are_disabled(
+            self,
+            mock_result: AsyncMock,
+            mock_db: AsyncMock,
+        ) -> None:
+            mock_result.scalars.return_value.all.return_value = ["disabled_instrument"]
+            service = ObservationService(mock_db)
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.is_retrieval_enabled(
+                    ObservationRead(observatory_ids=[uuid4()])
+                )
+
+            assert exc_info.value.status_code == 403

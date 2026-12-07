@@ -35,6 +35,7 @@ async def get_many(
     service: Annotated[ObservationService, Depends(ObservationService)],
     data: Annotated[schemas.ObservationRead, Query()],
 ) -> Page[schemas.Observation]:
+    await service.is_retrieval_enabled(data)
     observations, total_number = await service.get_many(data=data)
 
     return Page[schemas.Observation].model_validate(
@@ -97,6 +98,7 @@ async def get_observations_containing_point(
     service: Annotated[ObservationService, Depends(ObservationService)],
     data: Annotated[schemas.ContainsPointReadParams, Query()],
 ) -> Page[schemas.Observation]:
+    await service.is_retrieval_enabled(data)
     observations, total_number = await service.get_contains_point(data=data)
 
     return Page[schemas.Observation].model_validate(

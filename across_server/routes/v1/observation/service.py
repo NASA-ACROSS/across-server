@@ -10,7 +10,7 @@ from across.tools import (
     convert_to_wave,
 )
 from across.tools import enums as tools_enums
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from geoalchemy2 import Geography, Geometry
 from geoalchemy2.functions import ST_Contains, ST_DWithin
 from geoalchemy2.shape import from_shape
@@ -211,6 +211,23 @@ class ObservationService:
         elif all(depth_params):
             data_filter.append(models.Observation.depth_unit == data.depth_unit.value)  # type: ignore
             data_filter.append(models.Observation.depth_value <= data.depth_value)
+
+        # Add filter for telescopes not supporting schedule retrieval
+        data_filter.append(
+            ~(
+                models.Observation.instrument.has(
+                    models.Instrument.settings.any(
+                        and_(
+                            models.InstrumentSetting.setting.has(
+                                models.Setting.name
+                                == "is_observation_retrieval_enabled",
+                            ),
+                            models.InstrumentSetting.value == "false",
+                        )
+                    )
+                )
+            )
+        )
 
         return data_filter
 
@@ -517,3 +534,50 @@ class ObservationService:
         total_count = (await self.db.execute(count_query)).scalar_one()
 
         return observations, total_count
+
+    async def is_retrieval_enabled(self, data: ObservationReadBase) -> None:
+        resolved_instrument_ids: list[UUID] | None = None
+
+        # Get the list of instrument ids based on the read params
+        conditions = []
+        if data.observatory_ids:
+            conditions.append(
+                models.Instrument.telescope.has(
+                    models.Telescope.observatory_id.in_(data.observatory_ids)
+                )
+            )
+
+        if data.telescope_ids:
+            conditions.append(models.Instrument.telescope_id.in_(data.telescope_ids))
+
+        if data.instrument_ids:
+            conditions.append(models.Instrument.id.in_(data.instrument_ids))
+
+        if conditions:
+            result = await self.db.execute(
+                select(models.Instrument.id).where(or_(*conditions))
+            )
+            resolved_instrument_ids = list(set(result.scalars().all()))
+
+        if resolved_instrument_ids is None:
+            return
+
+        q = (
+            select(models.InstrumentSetting)
+            .join(models.Setting)
+            .where(
+                models.InstrumentSetting.instrument_id.in_(resolved_instrument_ids),
+                models.Setting.name == "is_observation_retrieval_enabled",
+                models.InstrumentSetting.value == "false",
+            )
+        )
+
+        res = await self.db.execute(q)
+        disabled_telescopes = res.scalars().all()
+
+        # All ids should be enabled otherwise forbidden
+        if len(disabled_telescopes) > 0:
+            raise HTTPException(
+                status_code=403,
+                detail="Observation retrieval is disabled for one or more instruments in the request.",
+            )
