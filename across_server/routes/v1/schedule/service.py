@@ -1,4 +1,4 @@
-from typing import Annotated, Sequence, Tuple
+from typing import Annotated, Sequence, Tuple, cast
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
@@ -153,7 +153,9 @@ class ScheduleService:
 
         result = await self.db.execute(schedule_retrieval_enabled_query)
 
-        enabled_schedules = result.tuples().all()
+        enabled_schedules = cast(
+            Sequence[Tuple[models.Schedule, int]], result.tuples().all()
+        )
 
         if not len(enabled_schedules) and len(all_schedules):
             raise HTTPException(
@@ -206,7 +208,9 @@ class ScheduleService:
 
         result = await self.db.execute(schedule_retrieval_enabled_query)
 
-        enabled_schedules = result.tuples().all()
+        enabled_schedules = cast(
+            Sequence[Tuple[models.Schedule, int]], result.tuples().all()
+        )
         if not len(enabled_schedules) and len(all_schedules):
             raise HTTPException(
                 status_code=403,
