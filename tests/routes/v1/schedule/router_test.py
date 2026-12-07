@@ -1,5 +1,4 @@
 from typing import Any
-from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import fastapi
@@ -126,18 +125,6 @@ class TestScheduleRouter:
             assert res.status_code == fastapi.status.HTTP_200_OK
 
         @pytest.mark.asyncio
-        async def test_many_should_return_403_when_telescope_not_enabled(
-            self,
-            mock_schedule_service: MagicMock,
-        ) -> None:
-            # service raises when telescopes are disabled
-            mock_schedule_service.is_retrieval_enabled.side_effect = (
-                fastapi.HTTPException(status_code=fastapi.status.HTTP_403_FORBIDDEN)
-            )
-            res = await self.client.get(self.endpoint)
-            assert res.status_code == fastapi.status.HTTP_403_FORBIDDEN
-
-        @pytest.mark.asyncio
         async def test_history_should_accept_include_observations_footprints_true(
             self,
         ) -> None:
@@ -158,18 +145,6 @@ class TestScheduleRouter:
                 + "/history?include_observations=true&include_observations_footprints=false"
             )
             assert res.status_code == fastapi.status.HTTP_200_OK
-
-        @pytest.mark.asyncio
-        async def test_history_should_return_403_when_telescope_not_enabled(
-            self,
-            mock_schedule_service: MagicMock,
-        ) -> None:
-            # service raises when telescopes are disabled
-            mock_schedule_service.is_retrieval_enabled.side_effect = (
-                fastapi.HTTPException(status_code=fastapi.status.HTTP_403_FORBIDDEN)
-            )
-            res = await self.client.get(self.endpoint + "/history")
-            assert res.status_code == fastapi.status.HTTP_403_FORBIDDEN
 
     class TestPostMany(Setup):
         @pytest.mark.asyncio

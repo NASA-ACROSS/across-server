@@ -126,6 +126,24 @@ class TestScheduleService:
             schedules = await service.get_many(params)
             assert isinstance(schedules, list)
 
+        @pytest.mark.asyncio
+        async def test_many_should_raise_403_when_telescopes_all_disabled(
+            self,
+            mock_db: AsyncMock,
+            mock_result: AsyncMock,
+            fake_schedule_data: ScheduleModel,
+        ) -> None:
+            """Should raise a 403 error when schedule retrieval is disabled for all telescopes"""
+            mock_result.scalars.return_value.all.return_value = [
+                fake_schedule_data,
+            ]
+            mock_result.tuples.return_value.all.return_value = []
+            service = ScheduleService(mock_db)
+            params = ScheduleRead()
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.get_many(params)
+                assert exc_info.value.status_code == 403
+
     class TestGetHistory:
         @pytest.mark.asyncio
         async def test_should_return_list_when_successful(
@@ -143,6 +161,24 @@ class TestScheduleService:
             params = ScheduleRead()
             schedules = await service.get_history(params)
             assert isinstance(schedules, list)
+
+        @pytest.mark.asyncio
+        async def test_history_should_raise_403_when_telescopes_all_disabled(
+            self,
+            mock_db: AsyncMock,
+            mock_result: AsyncMock,
+            fake_schedule_data: ScheduleModel,
+        ) -> None:
+            """Should raise a 403 error when schedule retrieval is disabled for all telescopes"""
+            mock_result.scalars.return_value.all.return_value = [
+                fake_schedule_data,
+            ]
+            mock_result.tuples.return_value.all.return_value = []
+            service = ScheduleService(mock_db)
+            params = ScheduleRead()
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.get_history(params)
+                assert exc_info.value.status_code == 403
 
     class TestCreateMany:
         @pytest.mark.asyncio
@@ -262,19 +298,3 @@ class TestScheduleService:
                 call_args[1].object_name
                 == schedule_create_many_example.schedules[1].observations[0].object_name
             )
-
-    class TestRetrievalEnabled:
-        @pytest.mark.asyncio
-        async def test_should_raise_forbidden_when_one_or_more_telescopes_are_disabled(
-            self,
-            mock_result: AsyncMock,
-            mock_db: AsyncMock,
-        ) -> None:
-            mock_result.scalars.return_value.all.return_value = ["disabled_telescope"]
-            service = ScheduleService(mock_db)
-            with pytest.raises(fastapi.HTTPException) as exc_info:
-                await service.is_retrieval_enabled(
-                    ScheduleRead(observatory_names=["Mock Observatory"])
-                )
-
-            assert exc_info.value.status_code == 403

@@ -25,7 +25,7 @@ schedule_retrieval_setting = models.Setting(
     id=uuid.UUID("fdfe93cc-6398-4d7f-8253-af553ef66148"),
     name="is_schedule_retrieval_enabled",
     display_name="Schedule Retrieval Enabled",
-    description="Enable or disable schedule retrieval for this telescope.",
+    description="Enable or disable schedule retrieval.",
     type="boolean",
 )
 
