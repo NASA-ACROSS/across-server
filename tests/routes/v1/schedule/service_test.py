@@ -135,14 +135,14 @@ class TestScheduleService:
         ) -> None:
             """Should raise a 403 error when schedule retrieval is disabled for all telescopes"""
             mock_result.scalars.return_value.all.return_value = [
-                fake_schedule_data,
+                fake_schedule_data.id,
             ]
             mock_result.tuples.return_value.all.return_value = []
             service = ScheduleService(mock_db)
             params = ScheduleRead()
             with pytest.raises(fastapi.HTTPException) as exc_info:
                 await service.get_many(params)
-                assert exc_info.value.status_code == 403
+                assert exc_info.value.status_code == 404
 
     class TestGetHistory:
         @pytest.mark.asyncio
@@ -171,14 +171,14 @@ class TestScheduleService:
         ) -> None:
             """Should raise a 403 error when schedule retrieval is disabled for all telescopes"""
             mock_result.scalars.return_value.all.return_value = [
-                fake_schedule_data,
+                fake_schedule_data.id,
             ]
             mock_result.tuples.return_value.all.return_value = []
             service = ScheduleService(mock_db)
             params = ScheduleRead()
             with pytest.raises(fastapi.HTTPException) as exc_info:
                 await service.get_history(params)
-                assert exc_info.value.status_code == 403
+                assert exc_info.value.status_code == 404
 
     class TestCreateMany:
         @pytest.mark.asyncio
