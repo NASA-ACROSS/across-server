@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/NASA-ACROSS/across-server/compare/v2.0.2...v2.0.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* add telescope setting and disable fermi schedule retrieval ([#902](https://github.com/NASA-ACROSS/across-server/issues/902)) ([b4537be](https://github.com/NASA-ACROSS/across-server/commit/b4537be04f2518b0b3f825582837260d6f4f7532))
+
 ## [2.0.2](https://github.com/NASA-ACROSS/across-server/compare/v2.0.1...v2.0.2) (2026-11-23)
 
 
