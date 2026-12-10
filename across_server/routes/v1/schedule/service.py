@@ -527,7 +527,7 @@ class ScheduleService:
 
         if not len(schedules):
             raise HTTPException(
-                404,
+                403,
                 detail="Schedule retrieval is disabled for all schedules in the request.",
             )
 

@@ -142,7 +142,7 @@ class TestScheduleService:
             params = ScheduleRead()
             with pytest.raises(fastapi.HTTPException) as exc_info:
                 await service.get_many(params)
-                assert exc_info.value.status_code == 404
+                assert exc_info.value.status_code == 403
 
     class TestGetHistory:
         @pytest.mark.asyncio
@@ -178,7 +178,7 @@ class TestScheduleService:
             params = ScheduleRead()
             with pytest.raises(fastapi.HTTPException) as exc_info:
                 await service.get_history(params)
-                assert exc_info.value.status_code == 404
+                assert exc_info.value.status_code == 403
 
     class TestCreateMany:
         @pytest.mark.asyncio
