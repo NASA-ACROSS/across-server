@@ -231,6 +231,7 @@ def mock_schedule_service(fake_schedule_data: ScheduleModel) -> Generator[AsyncM
     mock.get_many = AsyncMock(return_value=[(fake_schedule_data, 1)])
     mock.get_history = AsyncMock(return_value=[(fake_schedule_data, 1)])
     mock.create_many = AsyncMock(return_value=[uuid4(), uuid4()])
+    mock.is_retrieval_enabled = AsyncMock(return_value=None)
 
     yield mock
 

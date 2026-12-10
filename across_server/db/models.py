@@ -464,6 +464,9 @@ class Telescope(Base, CreatableMixin, ModifiableMixin):
     schedule_cadences: Mapped[list["ScheduleCadence"]] = relationship(
         back_populates="telescope", lazy="selectin", cascade="all,delete"
     )
+    settings: Mapped[list["TelescopeSetting"]] = relationship(
+        back_populates="telescope", lazy="selectin", cascade="all,delete"
+    )
 
 
 class Instrument(Base, CreatableMixin, ModifiableMixin):
@@ -943,6 +946,9 @@ class Setting(Base, CreatableMixin, ModifiableMixin):
     instruments: Mapped[list["InstrumentSetting"]] = relationship(
         back_populates="setting", lazy="selectin", cascade="all,delete"
     )
+    telescopes: Mapped[list["TelescopeSetting"]] = relationship(
+        back_populates="setting", lazy="selectin", cascade="all,delete"
+    )
 
 
 class InstrumentSetting(Base, CreatableMixin, ModifiableMixin):
@@ -961,4 +967,23 @@ class InstrumentSetting(Base, CreatableMixin, ModifiableMixin):
     )
     setting: Mapped["Setting"] = relationship(
         back_populates="instruments", lazy="selectin"
+    )
+
+
+class TelescopeSetting(Base, CreatableMixin, ModifiableMixin):
+    __tablename__ = "telescope_setting"
+
+    telescope_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("telescope.id"), primary_key=True
+    )
+    setting_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("setting.id"), primary_key=True
+    )
+    value: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    telescope: Mapped["Telescope"] = relationship(
+        back_populates="settings", lazy="selectin"
+    )
+    setting: Mapped["Setting"] = relationship(
+        back_populates="telescopes", lazy="selectin"
     )
