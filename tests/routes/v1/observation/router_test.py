@@ -87,18 +87,6 @@ class TestObservationRouterGet:
             assert len(res.json()["items"]) == 0
 
         @pytest.mark.asyncio
-        async def test_many_should_return_403_when_instrument_not_enabled(
-            self,
-            mock_observation_service: AsyncMock,
-        ) -> None:
-            # service raises when instruments are disabled
-            mock_observation_service.is_retrieval_enabled.side_effect = (
-                fastapi.HTTPException(status_code=fastapi.status.HTTP_403_FORBIDDEN)
-            )
-            res = await self.client.get(self.endpoint)
-            assert res.status_code == fastapi.status.HTTP_403_FORBIDDEN
-
-        @pytest.mark.asyncio
         async def test_many_should_return_footprints_when_include_footprints_is_true(
             self,
         ) -> None:
@@ -159,15 +147,3 @@ class TestObservationRouterOverlapPoint:
             """GET overlap-point should return 422 when any parameters are invalid"""
             res = await self.client.get(self.endpoint + query)
             assert res.status_code == 422
-
-        @pytest.mark.asyncio
-        async def test_overlap_point_should_return_403_when_instrument_not_enabled(
-            self,
-            mock_observation_service: AsyncMock,
-        ) -> None:
-            # service raises when instruments are disabled
-            mock_observation_service.is_retrieval_enabled.side_effect = (
-                fastapi.HTTPException(status_code=fastapi.status.HTTP_403_FORBIDDEN)
-            )
-            res = await self.client.get(self.endpoint + "?ra=123.456&dec=-87.65")
-            assert res.status_code == fastapi.status.HTTP_403_FORBIDDEN

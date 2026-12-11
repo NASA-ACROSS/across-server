@@ -212,23 +212,6 @@ class ObservationService:
             data_filter.append(models.Observation.depth_unit == data.depth_unit.value)  # type: ignore
             data_filter.append(models.Observation.depth_value <= data.depth_value)
 
-        # Add filter for telescopes not supporting schedule retrieval
-        data_filter.append(
-            ~(
-                models.Observation.instrument.has(
-                    models.Instrument.settings.any(
-                        and_(
-                            models.InstrumentSetting.setting.has(
-                                models.Setting.name
-                                == "is_observation_retrieval_enabled",
-                            ),
-                            models.InstrumentSetting.value == "false",
-                        )
-                    )
-                )
-            )
-        )
-
         return data_filter
 
     def _get_cone_search_filter(self, data: ObservationRead) -> list:
@@ -387,11 +370,6 @@ class ObservationService:
         tuple[Sequence[models.Observation], int]
             The Observations within the given filters and the total count
         """
-
-        query_options = self._get_observation_query_options(
-            include_footprints=data.include_footprints
-        )
-
         # pre-resolve observatory_id and telescope_id into a list of instrument_ids
         resolved_instrument_ids = await self._get_resolved_instrument_ids(
             data.observatory_ids, data.telescope_ids, data.instrument_ids
@@ -401,42 +379,18 @@ class ObservationService:
             data, resolved_instrument_ids=resolved_instrument_ids
         ) + self._get_cone_search_filter(data)
 
-        # total_count query for pagination total result set info given filters
-        count_query = (
-            select(func.count()).select_from(models.Observation).where(*query_filter)
-        )
-        total_count = (await self.db.execute(count_query)).scalar_one()
-
-        # early return no data when page requests out of bounds of requested data length
-        if data.page and data.page_limit:
-            request_total_data_start = (data.page - 1) * data.page_limit
-
-            if total_count < request_total_data_start:
-                return [], total_count
-
         # query to find the ids quickly with indexes and leaf info
-        nested_id_subq = (
+        query = (
             select(models.Observation.id)
             .where(*query_filter)
             .order_by(
                 models.Observation.created_on.desc(), models.Observation.id.desc()
             )
-            .limit(data.page_limit)
-            .offset(data.offset)
-            .subquery()
         )
 
-        # hydrate the remaining info from ids returned from nested fast id retrieval
-        hydrate_query = (
-            select(models.Observation)
-            .join(nested_id_subq, models.Observation.id == nested_id_subq.c.id)
-            .options(query_options)  # type: ignore
-        )
-
-        result = await self.db.execute(hydrate_query)
-        observations = typing.cast(Sequence[models.Observation], result.scalars().all())
-
-        return observations, total_count
+        result = await self.db.execute(query)
+        observation_ids = result.scalars().all()
+        return await self._filter_enabled_observations(observation_ids, data)
 
     def _get_observation_query_options(
         self, include_footprints: bool | None
@@ -463,10 +417,6 @@ class ObservationService:
             The Observations whose footprints contain the given RA/DEC and the total count
         """
 
-        query_options = self._get_observation_query_options(
-            include_footprints=data.include_footprints
-        )
-
         # pre-resolve observatory_id and telescope_id into a list of instrument_ids
         resolved_instrument_ids = await self._get_resolved_instrument_ids(
             data.observatory_ids, data.telescope_ids, data.instrument_ids
@@ -479,8 +429,8 @@ class ObservationService:
         # Force the planner to ignore the bbox operator by using _ST_COVERS
         # This is because the planner is grossly misjudging the number of rows to scan
         # This speeds up queries by a factor of ~4
-        stmt = (
-            select(models.Observation.id, models.Observation.created_on)
+        query = (
+            select(models.Observation.id)
             .join(
                 models.ObservationFootprint,
                 models.ObservationFootprint.observation_id == models.Observation.id,
@@ -500,84 +450,106 @@ class ObservationService:
                     ),
                 )
             )
-        )
-
-        # Subquery for counting after applying filters
-        count_subquery = stmt.subquery()
-
-        # Subquery for paginated results after applying filters
-        contains_point_subquery = (
-            stmt.order_by(
+            .order_by(
                 models.Observation.created_on.desc(),
                 models.Observation.id.desc(),
+            )
+        )
+
+        result = await self.db.execute(query)
+        observation_ids = result.scalars().all()
+        return await self._filter_enabled_observations(observation_ids, data)
+
+    async def _filter_enabled_observations(
+        self, observation_ids: Sequence[UUID], data: ObservationReadBase
+    ) -> tuple[Sequence[models.Observation], int]:
+        """
+        Filter the list of observations to only include those belonging to instruments that enable retrieval.
+
+        Parameters
+        ----------
+        observation_ids : Sequence[UUID]
+            The list of observation UUIDs passing the filter
+        data: schemas.ObservationReadBase
+            Observation filter parameters
+
+        Returns
+        -------
+        tuple[Sequence[models.Observation], int]
+            The filtered list of observations and total number of entries passing the filter
+
+        Raises
+        ------
+        HTTPException
+            If no observations are found after filtering for enabled retrieval
+        """
+        # Early return if no schedule IDs are provided
+        if not len(observation_ids):
+            return [], 0
+
+        query_options = self._get_observation_query_options(
+            include_footprints=data.include_footprints,
+        )
+
+        enabled_instruments_filter = [
+            ~(
+                models.Observation.instrument.has(
+                    models.Instrument.settings.any(
+                        and_(
+                            models.InstrumentSetting.setting.has(
+                                models.Setting.name
+                                == "is_observation_retrieval_enabled",
+                            ),
+                            models.InstrumentSetting.value == "false",
+                        )
+                    )
+                )
+            ),
+            models.Observation.id.in_(observation_ids),
+        ]
+
+        # total_count query for pagination total result set info given filters
+        count_query = (
+            select(func.count())
+            .select_from(models.Observation)
+            .where(*enabled_instruments_filter)
+        )
+        total_count = (await self.db.execute(count_query)).scalar_one()
+
+        # early return no data when page requests out of bounds of requested data length
+        if data.page and data.page_limit:
+            request_total_data_start = (data.page - 1) * data.page_limit
+
+            if total_count < request_total_data_start:
+                return [], total_count
+
+        # query to find the ids quickly with indexes and leaf info
+        nested_id_subq = (
+            select(models.Observation.id)
+            .where(*enabled_instruments_filter)
+            .order_by(
+                models.Observation.created_on.desc(), models.Observation.id.desc()
             )
             .limit(data.page_limit)
             .offset(data.offset)
             .subquery()
         )
 
-        # Hydrate rows for current page
+        # hydrate the remaining info from ids returned from nested fast id retrieval
         hydrate_query = (
             select(models.Observation)
-            .join(
-                contains_point_subquery,
-                models.Observation.id == contains_point_subquery.c.id,
-            )
+            .join(nested_id_subq, models.Observation.id == nested_id_subq.c.id)
             .options(query_options)  # type: ignore
         )
-
-        count_query = select(func.count()).select_from(count_subquery)
 
         result = await self.db.execute(hydrate_query)
         observations = typing.cast(Sequence[models.Observation], result.scalars().all())
 
-        total_count = (await self.db.execute(count_query)).scalar_one()
-
-        return observations, total_count
-
-    async def is_retrieval_enabled(self, data: ObservationReadBase) -> None:
-        resolved_instrument_ids: list[UUID] | None = None
-
-        # Get the list of instrument ids based on the read params
-        conditions = []
-        if data.observatory_ids:
-            conditions.append(
-                models.Instrument.telescope.has(
-                    models.Telescope.observatory_id.in_(data.observatory_ids)
-                )
-            )
-
-        if data.telescope_ids:
-            conditions.append(models.Instrument.telescope_id.in_(data.telescope_ids))
-
-        if data.instrument_ids:
-            conditions.append(models.Instrument.id.in_(data.instrument_ids))
-
-        if conditions:
-            result = await self.db.execute(
-                select(models.Instrument.id).where(or_(*conditions))
-            )
-            resolved_instrument_ids = list(set(result.scalars().all()))
-
-        if resolved_instrument_ids is None:
-            return
-
-        q = (
-            select(models.InstrumentSetting)
-            .join(models.Setting)
-            .where(
-                models.InstrumentSetting.instrument_id.in_(resolved_instrument_ids),
-                models.Setting.name == "is_observation_retrieval_enabled",
-                models.InstrumentSetting.value == "false",
-            )
-        )
-
-        res = await self.db.execute(q)
-        disabled_telescopes = res.scalars().all()
-
         # All ids should be enabled otherwise forbidden
-        if len(disabled_telescopes) > 0:
+        if not len(observations):
             raise HTTPException(
                 status_code=403,
-                detail="Observation retrieval is disabled for one or more instruments in the request.",
+                detail="Observation retrieval is disabled for all observations in the request.",
             )
+
+        return observations, total_count

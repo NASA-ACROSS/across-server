@@ -1,7 +1,7 @@
 """disable Fermi observation retrieval
 
 Revision ID: 2367ecead7c3
-Revises: f07d4081521d
+Revises: b570c8f40f5b
 Create Date: 2026-12-01 16:48:44.685118
 
 """
@@ -16,7 +16,7 @@ import migrations.versions.model_snapshots.models_2026_11_17 as models
 
 # revision identifiers, used by Alembic.
 revision: str = "2367ecead7c3"
-down_revision: str | None = "f07d4081521d"
+down_revision: str | None = "b570c8f40f5b"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
