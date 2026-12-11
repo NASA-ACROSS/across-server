@@ -2,6 +2,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import fastapi
 import pytest
 
 from across_server.routes.v1.observation.exceptions import (
@@ -90,7 +91,9 @@ class TestObservationService:
         ) -> None:
             """Should return observations when matches exist"""
             mock_result.scalar_one.return_value = 1
-            mock_result.scalars.return_value.all.return_value = [fake_observation_data]
+            mock_result.scalars.return_value.all.return_value = [
+                fake_observation_data.id
+            ]
 
             service = ObservationService(mock_db)
             params = ObservationRead()
@@ -107,7 +110,9 @@ class TestObservationService:
         ) -> None:
             """Should return total count when matches exist"""
             mock_result.scalar_one.return_value = 1
-            mock_result.scalars.return_value.all.return_value = [fake_observation_data]
+            mock_result.scalars.return_value.all.return_value = [
+                fake_observation_data.id
+            ]
 
             service = ObservationService(mock_db)
             params = ObservationRead()
@@ -116,21 +121,23 @@ class TestObservationService:
             assert total_count == 1
 
         @pytest.mark.asyncio
-        async def test_should_make_two_database_calls_for_base_case(
+        async def test_should_make_three_database_calls_for_base_case(
             self,
             mock_db: AsyncMock,
             mock_result: AsyncMock,
             fake_observation_data: Any,
         ) -> None:
-            """Should make two database calls for base case"""
+            """Should make three database calls for base case"""
             mock_result.scalar_one.return_value = 1
-            mock_result.scalars.return_value.all.return_value = [fake_observation_data]
+            mock_result.scalars.return_value.all.return_value = [
+                fake_observation_data.id
+            ]
 
             service = ObservationService(mock_db)
             params = ObservationRead()
             observations, total_count = await service.get_many(params)
 
-            assert mock_db.execute.call_count == 2
+            assert mock_db.execute.call_count == 3
 
         @pytest.mark.asyncio
         async def test_should_pre_resolve_instrument_ids_when_observatory_ids_given(
@@ -142,7 +149,8 @@ class TestObservationService:
             """Should pre-resolve observatory IDs to instrument IDs"""
             mock_result.scalar_one.return_value = 1
             mock_result.scalars.return_value.all.side_effect = [
-                [uuid4()],  # pre-resolve
+                [uuid4()],  # pre-resolve instrument ID
+                [fake_observation_data.id],  # ID query
                 [fake_observation_data],  # hydrate
             ]
 
@@ -151,7 +159,7 @@ class TestObservationService:
             observations, total_count = await service.get_many(params)
 
             # pre-resolution is another call on top of the 2 standard db calls
-            assert mock_db.execute.call_count == 3
+            assert mock_db.execute.call_count == 4
 
         @pytest.mark.asyncio
         async def test_should_pre_resolve_instrument_ids_when_telescope_ids_given(
@@ -163,7 +171,8 @@ class TestObservationService:
             """Should pre-resolve telescope IDs to instrument IDs"""
             mock_result.scalar_one.return_value = 1
             mock_result.scalars.return_value.all.side_effect = [
-                [uuid4()],  # pre-resolve
+                [uuid4()],  # pre-resolve instrument ID
+                [fake_observation_data.id],  # ID query
                 [fake_observation_data],  # hydrate
             ]
 
@@ -171,8 +180,8 @@ class TestObservationService:
             params = ObservationRead(telescope_ids=[uuid4()])
             observations, total_count = await service.get_many(params)
 
-            # pre-resolution is another call on top of the 2 standard db calls
-            assert mock_db.execute.call_count == 3
+            # pre-resolution is another call on top of the 3 standard db calls
+            assert mock_db.execute.call_count == 4
 
         @pytest.mark.asyncio
         async def test_should_merge_instrument_ids_with_pre_resolved(
@@ -187,6 +196,7 @@ class TestObservationService:
             mock_result.scalar_one.return_value = 2
             mock_result.scalars.return_value.all.side_effect = [
                 [obs_A.instrument_id],  # pre-resolve finds instrument A
+                [obs_A.id, obs_B.id],  # ID query returns two observation IDs
                 [obs_A, obs_B],  # hydrate returns both
             ]
 
@@ -207,6 +217,7 @@ class TestObservationService:
             mock_result.scalar_one.return_value = 0
             mock_result.scalars.return_value.all.side_effect = [
                 [],  # pre-resolve: no instruments
+                [],  # ID query: no observations
                 [],  # hydrate: no observations
             ]
 
@@ -215,6 +226,26 @@ class TestObservationService:
             observations, total_count = await service.get_many(params)
 
             assert len(observations) == 0
+
+        @pytest.mark.asyncio
+        async def test_many_should_raise_403_when_instruments_all_disabled(
+            self,
+            mock_db: AsyncMock,
+            mock_result: AsyncMock,
+        ) -> None:
+            """Should raise a 403 error when observation retrieval is disabled for all instruments"""
+            mock_result.scalar_one.return_value = (
+                1  # total count returns 1 passing query params
+            )
+            mock_result.scalars.return_value.all.side_effect = [
+                [uuid4()],
+                [],
+            ]  # one observation passes query params, but none are enabled
+            service = ObservationService(mock_db)
+            params = ObservationRead()
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.get_many(params)
+                assert exc_info.value.status_code == 403
 
     class TestGetOverlapPoint:
         @pytest.mark.asyncio
@@ -237,8 +268,9 @@ class TestObservationService:
             fake_observation_data_with_footprint: Any,
         ) -> None:
             """Should return list of tuples when matches are found"""
+            mock_result.scalar_one.return_value = 1
             mock_result.scalars.return_value.all.return_value = [
-                fake_observation_data_with_footprint
+                fake_observation_data_with_footprint.id
             ]
 
             service = ObservationService(mock_db)
@@ -268,7 +300,7 @@ class TestObservationService:
             """Should return total count and observations when matches found"""
             mock_result.scalar_one.return_value = 1
             mock_result.scalars.return_value.all.return_value = [
-                fake_observation_data_with_footprint,
+                fake_observation_data_with_footprint.id,
             ]
 
             service = ObservationService(mock_db)
@@ -276,3 +308,23 @@ class TestObservationService:
             observations, total_count = await service.get_contains_point(params)
 
             assert total_count == 1
+
+        @pytest.mark.asyncio
+        async def test_many_should_raise_403_when_instruments_all_disabled(
+            self,
+            mock_db: AsyncMock,
+            mock_result: AsyncMock,
+        ) -> None:
+            """Should raise a 403 error when observation retrieval is disabled for all instruments"""
+            mock_result.scalar_one.return_value = (
+                1  # total count returns 1 passing query params
+            )
+            mock_result.scalars.return_value.all.side_effect = [
+                [uuid4()],
+                [],
+            ]  # one observation passes query params, but none are enabled
+            service = ObservationService(mock_db)
+            params = ContainsPointReadParams(ra=123.456, dec=-87.65)
+            with pytest.raises(fastapi.HTTPException) as exc_info:
+                await service.get_contains_point(params)
+                assert exc_info.value.status_code == 403
