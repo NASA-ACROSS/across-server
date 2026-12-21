@@ -1,7 +1,7 @@
 """add Pandora star tracker constraints
 
 Revision ID: 20a548e5d426
-Revises: b570c8f40f5b
+Revises: 2367ecead7c3
 Create Date: 2026-12-15 09:42:53.592581
 
 """
@@ -30,7 +30,7 @@ import migrations.versions.model_snapshots.models_2026_11_16 as models
 
 # revision identifiers, used by Alembic.
 revision: str = "20a548e5d426"
-down_revision: str | None = "b570c8f40f5b"
+down_revision: str | None = "2367ecead7c3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
