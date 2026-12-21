@@ -1,4 +1,3 @@
-import typing
 from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
@@ -483,7 +482,6 @@ class ObservationService:
         HTTPException
             If no observations are found after filtering for enabled retrieval
         """
-        # Early return if no schedule IDs are provided
         if not len(observation_ids):
             return [], 0
 
@@ -543,7 +541,7 @@ class ObservationService:
         )
 
         result = await self.db.execute(hydrate_query)
-        observations = typing.cast(Sequence[models.Observation], result.scalars().all())
+        observations = result.scalars().all()
 
         # All ids should be enabled otherwise forbidden
         if not len(observations):
