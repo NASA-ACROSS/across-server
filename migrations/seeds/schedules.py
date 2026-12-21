@@ -18,8 +18,23 @@ sandy_schedule = Schedule(
     external_id="BikiniBottom_schedule_id_1234",
     fidelity=ScheduleFidelity.LOW.value,
     created_by_id=sandy.id,
-    checksum=hashlib.sha512("Sandy's Schedule".encode()).hexdigest(),
+    checksum=hashlib.sha512(b"Sandy's Schedule").hexdigest(),
     observation_count=1,
 )
 
-schedules = [sandy_schedule]
+fake_fermi_lat_schedule = Schedule(
+    id=uuid.uuid4(),
+    # Fermi LAT telescope ID
+    telescope_id=uuid.UUID("222d5f4a-8fd6-4299-a696-b3a6cb13d7bc"),
+    date_range_begin=datetime.datetime.now(),
+    date_range_end=datetime.datetime.now() + datetime.timedelta(days=1),
+    name="FAKE FERMI LAT Schedule",
+    status=ScheduleStatus.PLANNED.value,
+    external_id="FAKE_FERMI_LAT_schedule_id_1234",
+    fidelity=ScheduleFidelity.LOW.value,
+    created_by_id=sandy.id,
+    checksum=hashlib.sha512(b"FAKE FERMI LAT Schedule").hexdigest(),
+    observation_count=1,
+)
+
+schedules = [sandy_schedule, fake_fermi_lat_schedule]
