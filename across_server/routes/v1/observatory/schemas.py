@@ -70,6 +70,7 @@ class ObservatoryBase(BaseSchema):
     ephemeris_types: list[ObservatoryEphemerisType] | None = None
     reference_url: str | None
     operational: NullableDateRange | None
+    group: IDNameSchema | None = None
 
     @model_validator(mode="before")
     def validate_operational_date(cls, values: Any) -> dict:

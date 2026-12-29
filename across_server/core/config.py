@@ -61,7 +61,7 @@ class Config(BaseConfig):
     DEFAULT_PAGE_MAX: int = 2000
 
     DEFAULT_PAGE_LIMIT: int = 100
-    DEFAULT_PAGE_LIMIT_MIN: int = 100
+    DEFAULT_PAGE_LIMIT_MIN: int = 5
     DEFAULT_PAGE_LIMIT_MAX: int = 1000
 
     @property
