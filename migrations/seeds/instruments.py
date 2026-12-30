@@ -15,7 +15,7 @@ from across_server.core.enums import (
 )
 from across_server.db.models import Constraint, Instrument
 
-from .telescopes import sandy_smaller_telescope, sandy_telescope
+from .telescopes import chum_bucket_telescope, sandy_smaller_telescope, sandy_telescope
 
 sun45constraint = Constraint(
     id=uuid.UUID("d530a37d-0fc1-4ea3-8bae-1ab4940308b5"),
@@ -89,8 +89,23 @@ sandy_optical_instrument = Instrument(
     is_observation_request_enabled=True,
 )
 
+chum_bucket_instrument = Instrument(
+    id=uuid.UUID("f847eaa6-4ce5-45a1-b06a-dd701d4f1a6e"),
+    name="KAREN OPTICAL",
+    short_name="KAROPT",
+    telescope=chum_bucket_telescope,
+    type=InstrumentType.PHOTOMETRIC.value,
+    field_of_view=InstrumentFOV.POLYGON.value,
+    is_operational=True,
+    visibility_type=visibility_type.VisibilityType.EPHEMERIS,
+    constraints=[sun45constraint, moon20constraint, earth20constraint],
+    observation_strategy=observation_strategy.ObservationStrategy.POINTED,
+    is_observation_request_enabled=True,
+)
+
 instruments = [
     sandy_instrument_calorimeter,
     sandy_all_sky_instrument,
     sandy_optical_instrument,
+    chum_bucket_instrument,
 ]

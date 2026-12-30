@@ -8,4 +8,10 @@ sandy_proposal = ObservingProposal(
     code="12345",
 )
 
-observing_proposals = [sandy_proposal]
+plankton_proposal = ObservingProposal(
+    id=uuid.UUID("f40fc880-20eb-4a36-b626-3efe5f90ae06"),
+    name="Plankton's Plan to STEAL THE KRABBY PATTY FORMULA! MUAHAHAHA!!!!",
+    code="57341_7H3_4MUL4",
+)
+
+observing_proposals = [sandy_proposal, plankton_proposal]

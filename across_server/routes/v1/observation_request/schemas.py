@@ -260,7 +260,7 @@ class ObservationRequestReadParams(PaginationParams):
     proposal_name: str | None = None
     proposal_code: str | None = None
     proposal_ids: list[str] | None = None
-    is_too: bool = True
+    is_too: bool | None = None
     parent_id: uuid.UUID | None = None
     include_versions: bool = False
 

@@ -224,6 +224,7 @@ class ObservatoryService:
             .filter(*observatory_filter)
             .options(
                 selectinload(models.Observatory.ephemeris_types),
+                selectinload(models.Observatory.group),
             )
         )
 

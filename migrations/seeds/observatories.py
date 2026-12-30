@@ -11,17 +11,25 @@ from across_server.db.models import (
     TLEParameters,
 )
 
-from .groups import treedome_space_group
-
-space_based: str = ObservatoryType.SPACE_BASED.value
-ground_based: str = ObservatoryType.GROUND_BASED.value
+from .groups import chum_bucket_group, treedome_space_group
 
 sandy_observatory = Observatory(
     id=uuid.UUID("c847eaa6-4ce5-45a1-b06a-dd701d4f1a6e"),
-    type=space_based,
+    type=ObservatoryType.SPACE_BASED.value,
     name="SANDY'S SPACE STATION",
     short_name="SANDY",
     group=treedome_space_group,
+    is_operational=True,
+    operational_begin_date=datetime(1999, 5, 2, 0, 30, 0),
+    operational_end_date=None,
+)
+
+chum_bucket_observatory = Observatory(
+    id=uuid.UUID("011b0f99-3597-4a46-8e5e-fbc75f83e5e6"),
+    type=ObservatoryType.GROUND_BASED.value,
+    name="CHUM BUCKET GROUND STATION",
+    short_name="CHUM BUCKET",
+    group=chum_bucket_group,
     is_operational=True,
     operational_begin_date=datetime(1999, 5, 2, 0, 30, 0),
     operational_end_date=None,
@@ -61,4 +69,4 @@ jpl_parameters: list[JPLEphemerisParameters] = [
 spice_kernel_parameters: list[SpiceKernelParameters] = []
 earth_location_parameters: list[EarthLocationParameters] = []
 
-observatories = [sandy_observatory]
+observatories = [sandy_observatory, chum_bucket_observatory]
