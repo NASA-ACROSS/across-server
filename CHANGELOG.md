@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.0](https://github.com/NASA-ACROSS/across-server/compare/v2.0.2...v2.1.0) (2026-12-31)
+
+
+### Features
+
+* add IDIA VizieR mirror to astropy coordinate name resolver ([#933](https://github.com/NASA-ACROSS/across-server/issues/933)) ([0dd9a40](https://github.com/NASA-ACROSS/across-server/commit/0dd9a40ccdbb81331d94d2faa92d9fc69c419b75))
+* add Pandora star tracker constraints ([#925](https://github.com/NASA-ACROSS/across-server/issues/925)) ([86aa18a](https://github.com/NASA-ACROSS/across-server/commit/86aa18ac73d64d198ad8b2042f4e3fce9bf64a1f))
+* add setting to hide fermi observations ([#909](https://github.com/NASA-ACROSS/across-server/issues/909)) ([91ba43e](https://github.com/NASA-ACROSS/across-server/commit/91ba43e692bf712a6411e21c08d81c9e0f38bb9c))
+
+
+### Bug Fixes
+
+* add telescope setting and disable fermi schedule retrieval ([#902](https://github.com/NASA-ACROSS/across-server/issues/902)) ([b4537be](https://github.com/NASA-ACROSS/across-server/commit/b4537be04f2518b0b3f825582837260d6f4f7532))
+
 ## [2.0.2](https://github.com/NASA-ACROSS/across-server/compare/v2.0.1...v2.0.2) (2026-11-23)
 
 
