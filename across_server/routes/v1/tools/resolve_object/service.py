@@ -5,6 +5,7 @@ import anyio.to_thread
 import httpx
 from astropy.coordinates.name_resolve import (  # type: ignore[import-untyped]
     NameResolveError,
+    sesame_url,
 )
 from astropy.coordinates.sky_coordinate import SkyCoord  # type: ignore[import-untyped]
 
@@ -36,7 +37,16 @@ class NameResolveService:
                 )
         else:
             # Check using the CDS resolver
+            # Set the Sesame URL to include the default CDS resolver and CfA mirror
+            # as well as the IDIA mirror for better reliability
             try:
+                sesame_url.set(
+                    [
+                        "https://cds.unistra.fr/cgi-bin/nph-sesame/",
+                        "http://vizier.cfa.harvard.edu/viz-bin/nph-sesame/",
+                        "https://vizier.idia.ac.za/viz-bin/nph-sesame/",
+                    ]
+                )
                 cds_resolve_function = partial(
                     SkyCoord.from_name,
                     name=data.object_name,
